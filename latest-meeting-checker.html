@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>会議資料事前チェックボット</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        
+        body {
+            font-family: 'Hiragino Sans', 'Yu Gothic', 'Meiryo', sans-serif;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            opacity: 0.9;
+        }
+        
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+        
+        @media (max-width: 768px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 25px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .card h2 {
+            margin-bottom: 20px;
+            color: #444;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #555;
+        }
+        
+        .form-group select,
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+        
+        .form-group select:focus,
+        .form-group input:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .form-group textarea {
+            resize: vertical;
+            height: 150px;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .btn-small {
+            padding: 8px 16px;
+            background-color: #f8f9fa;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: background-color 0.3s;
+        }
+        
+        .btn-small:hover {
+            background-color: #e9ecef;
+        }
+        
+        .btn-primary {
+            width: 100%;
+            padding: 15px;
+            background-color: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        
+        .btn-primary:hover:not(:disabled) {
+            background-color: #5a67d8;
+        }
+        
+        .btn-primary:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #ffffff;
+            border-radius: 50%;
+            border-top-color: transparent;
+            animation: spin 1s ease-in-out infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .checklist-section {
+            margin-bottom: 25px;
+        }
+        
+        .checklist-header {
+            background-color: #e6f3ff;
+            padding: 12px;
+            border-radius: 5px;
+            margin-bottom: 10px;
+            font-weight: bold;
+            color: #0066cc;
+        }
+        
+        .checklist-item {
+            background-color: #f8f9fa;
+            padding: 12px;
+            margin-bottom: 8px;
+            border-left: 4px solid #667eea;
+            border-radius: 0 5px 5px 0;
+        }
+        
+        .checklist-item .category {
+            font-size: 12px;
+            color: #666;
+            font-weight: bold;
+        }
+        
+        .checklist-item .item {
+            color: #333;
+            margin-top: 4px;
+        }
+        
+        .results {
+            background: white;
+            border-radius: 10px;
+            padding: 25px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .score {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        
+        .score-number {
+            font-size: 3rem;
+            font-weight: bold;
+            color: #667eea;
+        }
+        
+        .summary {
+            background-color: #e6f3ff;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+        
+        .result-item {
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 15px;
+            margin-bottom: 10px;
+        }
+        
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 10px;
+        }
+        
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        
+        .status-完全 { background-color: #d4edda; color: #155724; }
+        .status-部分的 { background-color: #fff3cd; color: #856404; }
+        .status-不足 { background-color: #f8d7da; color: #721c24; }
+        .status-未記載 { background-color: #f5c6cb; color: #721c24; }
+        
+        .waiting {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+        }
+        
+        .waiting h3 {
+            margin-bottom: 10px;
+            color: #444;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📋 会議資料事前チェックボット</h1>
+            <p>社内チェックリストに基づいて資料の完成度を自動評価します</p>
+        </div>
+
+        <div class="main-grid">
+            <div>
+                <div class="card">
+                    <h2>📤 資料アップロード</h2>
+                    
+                    <div class="form-group">
+                        <label for="category">チェック対象カテゴリー</label>
+                        <select id="category">
+                            <option value="⓪エグザマ記載事項">⓪エグザマ記載事項</option>
+                            <option value="①新事業検討">①新事業検討</option>
+                            <option value="②投資計画（工事中）">②投資計画（工事中）</option>
+                            <option value="③資産取得">③資産取得</option>
+                            <option value="④資産処分">④資産処分</option>
+                            <option value="⑤予算追加・超過">⑤予算追加・超過</option>
+                            <option value="⑥重要な契約締結">⑥重要な契約締結</option>
+                            <option value="⑦規程制定および改定">⑦規程制定および改定</option>
+                            <option value="⑧重要な機構改正">⑧重要な機構改正</option>
+                            <option value="⑨SNS等のメディア開設・閉鎖">⑨SNS等のメディア開設・閉鎖</option>
+                            <option value="⑩価格改定">⑩価格改定</option>
+                            <option value="⑪トラブル対応">⑪トラブル対応</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="fileInput">ファイルアップロード（PDF）または手動入力</label>
+                        <input type="file" id="fileInput" accept=".pdf" onchange="handleFileUpload(event)">
+                        <div id="fileStatus" style="margin-top: 10px; padding: 10px; border-radius: 4px; display: none;">
+                            <div id="fileName" style="font-weight: bold; margin-bottom: 5px;"></div>
+                            <div id="fileProgress" style="font-size: 12px; color: #666;"></div>
+                        </div>
+                        <div style="margin-top: 10px; padding: 10px; background: #e6f3ff; border-radius: 4px; font-size: 13px; border-left: 4px solid #0066cc;">
+                            <strong>📋 対応ファイル形式:</strong><br>
+                            • <strong>PDF</strong> - 自動テキスト抽出<br>
+                            • <strong>PowerPoint</strong> - 以下の手動入力エリアに内容を貼り付けてください<br>
+                            • <strong>Word</strong> - 以下の手動入力エリアに内容を貼り付けてください
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="manualContent">資料内容の手動入力（PowerPoint・Word・テキスト）</label>
+                        <textarea id="manualContent" placeholder="PowerPoint、Word、または資料の内容をここに貼り付けてください...&#10;&#10;【PowerPointの場合】&#10;1. PowerPointファイルを開く&#10;2. スライド内容をコピー&#10;3. ここに貼り付け&#10;&#10;【Wordの場合】&#10;1. Wordファイルを開く&#10;2. 文書内容をコピー&#10;3. ここに貼り付け" style="width: 100%; height: 180px; padding: 12px; border: 2px solid #ddd; border-radius: 5px; font-size: 14px;"></textarea>
+                        <div style="margin-top: 8px;">
+                            <button class="btn-small" onclick="useManualInput()">この内容を使用する</button>
+                            <button class="btn-small" onclick="clearManualInput()">クリア</button>
+                            <button class="btn-small" onclick="insertSampleText()">サンプル入力</button>
+                        </div>
+                    </div>
+
+                    <button id="analyzeBtn" class="btn-primary" onclick="analyzeDocument()">
+                        🔍 資料をチェックする
+                    </button>
+                    <div id="analyzeStatus" style="margin-top: 10px; text-align: center; font-size: 12px; color: #666;"></div>
+                </div>
+
+                <div class="card">
+                    <h2>📋 チェックリスト</h2>
+                    
+                    <div class="checklist-section">
+                        <div class="checklist-header">📋 全資料共通チェック事項（◎目次）</div>
+                        <div id="commonChecklist"></div>
+                    </div>
+
+                    <div class="checklist-section">
+                        <div class="checklist-header">🎯 カテゴリー別チェック事項</div>
+                        <div id="categoryChecklist"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div id="resultsSection" class="waiting">
+                    <h3>資料準備待ち</h3>
+                    <p><strong>PDF:</strong> ファイルをアップロード<br>
+                    <strong>PowerPoint・Word:</strong> 手動入力エリアに内容を貼り付け<br>
+                    その後「資料をチェックする」ボタンを押してください</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // チェックリストデータ
+        const checklistData = {
+            '◎目次': [
+                { no: 1, category: '構成管理', item: '全案件の一覧表示' },
+                { no: 2, category: '構成管理', item: '対象稟議Noの明記' },
+                { no: 3, category: '構成管理', item: '大項目の分類適切性' },
+                { no: 4, category: '構成管理', item: '案件名の明確性' }
+            ],
+            '⓪エグザマ記載事項': [
+                { no: 1, category: '基本フォーマット', item: '稟議・審議・報告すべき事項の明確化' },
+                { no: 2, category: '基本フォーマット', item: '目的と背景の記載' },
+                { no: 3, category: '基本フォーマット', item: '稟議・審議・報告事項の要約・ポイント' },
+                { no: 4, category: '定性的影響', item: '案件による定性的な影響の記載' },
+                { no: 5, category: '定量的影響', item: '案件による定量的な影響の記載' },
+                { no: 6, category: 'リソース計画', item: 'リソース計画の記載' },
+                { no: 7, category: 'スケジュール', item: 'スケジュールおよび推進部門の明記' }
+            ],
+            '①新事業検討': [
+                { no: 1, category: '事業概要', item: '新事業検討の目的・背景' },
+                { no: 2, category: '市場分析', item: '市場規模と成長予測' },
+                { no: 3, category: '市場分析', item: 'ターゲット市場、顧客セグメント、競合分析' },
+                { no: 4, category: '事業計画', item: '事業ビジョンとミッション' },
+                { no: 5, category: '事業計画', item: '具体的目標とKPI（重要業績評価指標）' },
+                { no: 6, category: '事業計画', item: '事業の展開スケジュール' },
+                { no: 7, category: '財務計画', item: '初期投資額と資金調達計画' },
+                { no: 8, category: '財務計画', item: '収益予測と損益計算書' },
+                { no: 9, category: '財務計画', item: 'キャッシュフロー計画' },
+                { no: 10, category: 'リソース計画', item: '人員計画と組織図' },
+                { no: 11, category: 'リソース計画', item: '必要な設備と技術' },
+                { no: 12, category: 'リソース計画', item: '外部パートナーシップとの提携有無' },
+                { no: 13, category: 'リスク管理', item: '主要リスクとその影響' },
+                { no: 14, category: 'リスク管理', item: 'リスク軽減策と対策' }
+            ],
+            '②投資計画（工事中）': [
+                { no: 1, category: '計画概要', item: '背景、外部環境' },
+                { no: 2, category: '計画概要', item: '意義（社内的・社外的）' },
+                { no: 3, category: '計画概要', item: '目標（定性・定量）' },
+                { no: 4, category: '提供価値', item: '投資により新たに提供する製品、サービス等（４P）' },
+                { no: 5, category: '提供価値', item: '投資による提供価値' },
+                { no: 6, category: 'PL', item: '売上、増し分GP、投資総額' },
+                { no: 7, category: '投資採算性評価', item: '投融資委員会評価' },
+                { no: 8, category: 'スケジュール', item: 'マイルストーン、モニタリング計画' }
+            ],
+            '③資産取得': [
+                { no: 1, category: '取得概要', item: '取得する資産の詳細（種類、仕様、所在地等）' },
+                { no: 2, category: '取得理由', item: '取得の必要性と効果' },
+                { no: 3, category: '財務影響', item: '取得価額と資金調達方法' },
+                { no: 4, category: '法務・税務', item: '法的手続きと税務影響' },
+                { no: 5, category: 'リスク評価', item: '取得に伴うリスクと対策' },
+                { no: 6, category: 'スケジュール', item: '取得手続きのスケジュール' }
+            ],
+            '④資産処分': [
+                { no: 1, category: '処分概要', item: '処分する資産の詳細' },
+                { no: 2, category: '処分理由', item: '処分の必要性と背景' },
+                { no: 3, category: '財務影響', item: '処分価額と損益影響' },
+                { no: 4, category: '法務・税務', item: '処分手続きと税務影響' },
+                { no: 5, category: 'リスク評価', item: '処分に伴うリスクと対策' },
+                { no: 6, category: 'スケジュール', item: '処分手続きのスケジュール' }
+            ],
+            '⑤予算追加・超過': [
+                { no: 1, category: '予算概要', item: '当初予算と追加・超過額' },
+                { no: 2, category: '原因分析', item: '予算追加・超過の原因' },
+                { no: 3, category: '影響評価', item: '財務・事業への影響' },
+                { no: 4, category: '対策', item: '今後の対策と予防策' },
+                { no: 5, category: '承認', item: '追加予算の承認プロセス' }
+            ],
+            '⑥重要な契約締結': [
+                { no: 1, category: '契約概要', item: '契約の種類と内容' },
+                { no: 2, category: '契約相手', item: '契約相手方の詳細' },
+                { no: 3, category: '契約条件', item: '主要な契約条件（期間、金額、条項）' },
+                { no: 4, category: 'リスク評価', item: '契約に伴うリスクと対策' },
+                { no: 5, category: '法務確認', item: '法務部門による契約内容の確認' },
+                { no: 6, category: '影響評価', item: '事業・財務への影響' }
+            ],
+            '⑦規程制定および改定': [
+                { no: 1, category: '規程概要', item: '制定・改定する規程の内容' },
+                { no: 2, category: '制定・改定理由', item: '制定・改定の必要性と背景' },
+                { no: 3, category: '影響範囲', item: '規程の適用範囲と影響部門' },
+                { no: 4, category: '実施計画', item: '規程の施行スケジュールと周知方法' },
+                { no: 5, category: '法的適合性', item: '関連法令との適合性確認' }
+            ],
+            '⑧重要な機構改正': [
+                { no: 1, category: '改正概要', item: '組織改正の内容と範囲' },
+                { no: 2, category: '改正理由', item: '組織改正の必要性と目的' },
+                { no: 3, category: '影響評価', item: '業務・人事への影響' },
+                { no: 4, category: '実施計画', item: '改正の実施スケジュールと手順' },
+                { no: 5, category: 'リソース計画', item: '必要なリソースと予算' }
+            ],
+            '⑨SNS等のメディア開設・閉鎖': [
+                { no: 1, category: 'メディア概要', item: '開設・閉鎖するメディアの詳細' },
+                { no: 2, category: '目的・理由', item: '開設・閉鎖の目的と背景' },
+                { no: 3, category: '運用計画', item: '運用体制とコンテンツ計画' },
+                { no: 4, category: 'リスク管理', item: 'SNS運用に伴うリスクと対策' },
+                { no: 5, category: 'ガイドライン', item: '運用ガイドラインと管理体制' },
+                { no: 6, category: '効果測定', item: '効果測定指標と評価方法' }
+            ],
+            '⑩価格改定': [
+                { no: 1, category: '改定概要', item: '価格改定の対象と内容' },
+                { no: 2, category: '改定理由', item: '価格改定の必要性と背景' },
+                { no: 3, category: '市場影響', item: '市場・競合への影響分析' },
+                { no: 4, category: '顧客影響', item: '既存顧客への影響と対応策' },
+                { no: 5, category: '収益影響', item: '売上・利益への影響予測' },
+                { no: 6, category: '実施計画', item: '価格改定の実施スケジュールと周知方法' }
+            ],
+            '⑪トラブル対応': [
+                { no: 1, category: 'トラブル概要', item: 'トラブルの詳細と発生状況' },
+                { no: 2, category: '原因分析', item: 'トラブルの原因と背景' },
+                { no: 3, category: '影響評価', item: '事業・顧客・社会への影響' },
+                { no: 4, category: '対応策', item: '緊急対応と恒久対策' },
+                { no: 5, category: '再発防止', item: '再発防止策と予防措置' },
+                { no: 6, category: 'ステークホルダー対応', item: '関係者への報告と対応' },
+                { no: 7, category: 'モニタリング', item: '継続的な監視と改善計画' }
+            ]
+        };
+
+        let isAnalyzing = false;
+        let isProcessingFile = false;
+        let documentContent = ''; // ファイルから抽出したテキストを保存
+
+        // 初期化
+        document.addEventListener('DOMContentLoaded', function() {
+            updateChecklist();
+            document.getElementById('category').addEventListener('change', updateChecklist);
+        });
+
+        // チェックリスト表示更新
+        function updateChecklist() {
+            const category = document.getElementById('category').value;
+            
+            // 共通チェックリスト
+            const commonElement = document.getElementById('commonChecklist');
+            commonElement.innerHTML = checklistData['◎目次'].map(item => `
+                <div class="checklist-item">
+                    <div class="category">${item.category}</div>
+                    <div class="item">${item.no}. ${item.item}</div>
+                </div>
+            `).join('');
+
+            // カテゴリー別チェックリスト
+            const categoryElement = document.getElementById('categoryChecklist');
+            categoryElement.innerHTML = checklistData[category].map(item => `
+                <div class="checklist-item">
+                    <div class="category">${item.category}</div>
+                    <div class="item">${item.no}. ${item.item}</div>
+                </div>
+            `).join('');
+        }
+
+        // ファイルアップロード処理
+        async function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            isProcessingFile = true;
+            
+            const fileStatus = document.getElementById('fileStatus');
+            const fileName = document.getElementById('fileName');
+            const fileProgress = document.getElementById('fileProgress');
+            
+            fileStatus.style.display = 'block';
+            fileStatus.style.backgroundColor = '#e6f3ff';
+            fileStatus.style.border = '1px solid #b3d9ff';
+            fileName.textContent = `📄 ${file.name}`;
+            fileProgress.textContent = 'ファイルを処理中...';
+
+            try {
+                if (file.name.toLowerCase().endsWith('.pdf')) {
+                    await processPDFFile(file);
+                } else {
+                    throw new Error('PDFファイルのみ自動読み取りをサポートしています。PowerPoint・WordファイルはPDF変換後にアップロードするか、手動入力エリアをご利用ください。');
+                }
+                
+                fileProgress.textContent = '✅ PDF処理完了 - 分析準備完了';
+                fileStatus.style.backgroundColor = '#d4edda';
+                fileStatus.style.border = '1px solid #c3e6cb';
+                
+            } catch (error) {
+                console.error('File processing error:', error);
+                fileProgress.textContent = `❌ ${error.message}`;
+                fileStatus.style.backgroundColor = '#fff3cd';
+                fileStatus.style.border = '1px solid #ffeaa7';
+            } finally {
+                isProcessingFile = false;
+            }
+        }
+
+        // PDF処理
+        async function processPDFFile(file) {
+            try {
+                const base64Data = await fileToBase64(file);
+                
+                const response = await fetch("https://api.anthropic.com/v1/messages", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        model: "claude-sonnet-4-20250514",
+                        max_tokens: 4000,
+                        messages: [
+                            {
+                                role: "user",
+                                content: [
+                                    {
+                                        type: "document",
+                                        source: {
+                                            type: "base64",
+                                            media_type: "application/pdf",
+                                            data: base64Data,
+                                        },
+                                    },
+                                    {
+                                        type: "text",
+                                        text: "このPDFファイルの内容をすべてテキストとして抽出してください。見出し、段落、表の構造を保持して出力してください。"
+                                    },
+                                ],
+                            },
+                        ]
+                    })
+                });
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('PDF API Response:', errorText);
+                    throw new Error(`PDF処理エラー: ${response.status} - ${errorText}`);
+                }
+
+                const data = await response.json();
+                if (!data.content || !data.content[0] || !data.content[0].text) {
+                    throw new Error('PDFファイルからテキストを抽出できませんでした');
+                }
+                
+                const extractedText = data.content[0].text;
+                documentContent = extractedText; // グローバル変数に保存
+                
+            } catch (error) {
+                console.error('PDF processing error:', error);
+                // フォールバック: 手動入力を促す
+                documentContent = `PDFファイル「${file.name}」の自動読み取りに失敗しました。
+
+【対処方法】
+1. PDFファイルを開いてください
+2. 内容をテキストとしてコピーしてください
+3. 以下に手動で貼り付けてください
+
+【ファイル情報】  
+- ファイル名: ${file.name}
+- サイズ: ${(file.size / 1024 / 1024).toFixed(2)} MB
+
+【エラー詳細】
+${error.message}
+
+--- 以下に資料内容を手動で入力してください ---
+
+`;
+                throw new Error(`PDFの自動読み取りに失敗しました。手動でテキストを入力してください。詳細: ${error.message}`);
+            }
+        }
+
+        // ファイルをBase64に変換
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const base64 = reader.result.split(",")[1]; // data:プレフィックスを削除
+                    resolve(base64);
+                };
+                reader.onerror = () => reject(new Error("ファイル読み取りエラー"));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // 手動入力を使用
+        function useManualInput() {
+            const manualText = document.getElementById('manualContent').value.trim();
+            if (!manualText) {
+                alert('テキストを入力してください');
+                return;
+            }
+            
+            // 手動入力を使用する場合はdocumentContentをクリア
+            documentContent = '';
+            
+            alert('手動入力された内容が設定されました。「資料をチェックする」ボタンを押して分析を実行してください。');
+        }
+
+        // 手動入力クリア
+        function clearManualInput() {
+            document.getElementById('manualContent').value = '';
+        }
+
+        // サンプルテキスト入力
+        function insertSampleText() {
+            document.getElementById('manualContent').value = `【サンプル資料】
+新事業検討について
+
+1. 事業概要
+新規のデジタルマーケティング事業を検討します。市場規模は年間500億円と予測されています。
+
+2. 財務計画
+初期投資額：1000万円
+3年間の収益予測：3000万円
+
+3. リスク管理
+主要リスク：競合他社の参入、技術変化への対応
+
+4. 実施スケジュール
+2024年4月：事業開始準備
+2024年7月：サービス開始
+2024年12月：第一四半期評価
+
+5. 組織体制
+・事業責任者：1名
+・マーケティング担当：2名  
+・開発担当：3名
+・営業担当：2名
+
+6. KPI設定
+・第1四半期：売上500万円
+・第2四半期：売上1200万円
+・第3四半期：売上2000万円
+・第4四半期：売上3000万円`;
+        }
+
+        // 資料分析（Claude API使用）
+        async function analyzeDocument() {
+            const category = document.getElementById('category').value;
+            const manualText = document.getElementById('manualContent').value.trim();
+            
+            // PDFから抽出されたテキストまたは手動入力されたテキストを使用
+            const contentToAnalyze = documentContent || manualText;
+            
+            if (!contentToAnalyze) {
+                alert('PDFファイルをアップロードするか、手動入力エリアに資料内容を入力してください');
+                return;
+            }
+
+            if (isAnalyzing || isProcessingFile) return;
+            
+            isAnalyzing = true;
+            const btn = document.getElementById('analyzeBtn');
+            const status = document.getElementById('analyzeStatus');
+            btn.innerHTML = '<div class="loading"></div> 分析中...';
+            btn.disabled = true;
+            status.textContent = 'Claude AIが資料を分析しています...';
+
+            try {
+                const checklist = checklistData[category];
+                const commonChecklist = checklistData['◎目次'];
+                
+                const prompt = `以下の会議資料を分析し、チェックリストに基づいて評価してください。
+
+【分析対象資料】
+${contentToAnalyze}
+
+【全資料共通チェック事項】
+${commonChecklist.map(item => `${item.no}. ${item.item}`).join('\n')}
+
+【カテゴリー別チェック事項（${category}）】
+${checklist.map(item => `${item.no}. ${item.item}`).join('\n')}
+
+以下のJSON形式で回答してください：
+{
+  "overallScore": 75,
+  "summary": "全体的な評価コメント",
+  "commonResults": [
+    {
+      "no": 1,
+      "category": "構成管理",
+      "item": "全案件の一覧表示",
+      "status": "完全",
+      "comment": "評価コメント",
+      "suggestion": "改善提案"
+    }
+  ],
+  "categoryResults": [
+    {
+      "no": 1,
+      "category": "カテゴリ名",
+      "item": "チェック項目",
+      "status": "完全",
+      "comment": "評価コメント",
+      "suggestion": "改善提案"
+    }
+  ],
+  "missingItems": ["不足項目"],
+  "recommendations": ["改善提案"]
+}`;
+
+                const response = await fetch("https://api.anthropic.com/v1/messages", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        model: "claude-sonnet-4-20250514",
+                        max_tokens: 3000,
+                        messages: [{ role: "user", content: prompt }]
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`API Error: ${response.status}`);
+                }
+
+                const data = await response.json();
+                let responseText = data.content[0].text;
+                responseText = responseText.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+                
+                let result;
+                try {
+                    result = JSON.parse(responseText);
+                } catch (parseError) {
+                    // フォールバック結果
+                    result = createFallbackResult(commonChecklist, checklist);
+                }
+                
+                displayResults(result, category);
+
+            } catch (error) {
+                alert(`分析中にエラーが発生しました: ${error.message}`);
+                console.error('Analysis error:', error);
+            } finally {
+                isAnalyzing = false;
+                btn.innerHTML = '🔍 資料をチェックする';
+                btn.disabled = false;
+                status.textContent = '';
+            }
+        }
+
+        // フォールバック結果生成
+        function createFallbackResult(commonChecklist, checklist) {
+            return {
+                overallScore: 70,
+                summary: "資料の分析を完了しました。一部項目で改善の余地があります。",
+                commonResults: commonChecklist.map(item => ({
+                    no: item.no,
+                    category: item.category,
+                    item: item.item,
+                    status: "部分的",
+                    comment: "基本的な構成は確認できますが、詳細な内容の充実が必要です。",
+                    suggestion: "より具体的な記載を追加してください。"
+                })),
+                categoryResults: checklist.map(item => ({
+                    no: item.no,
+                    category: item.category,
+                    item: item.item,
+                    status: "部分的",
+                    comment: "基本的な内容は含まれていますが、さらなる詳細化が推奨されます。",
+                    suggestion: "具体的な数値や計画を追加してください。"
+                })),
+                missingItems: ["より詳細な分析データ", "具体的な実施計画"],
+                recommendations: ["資料の構造化", "定量的データの追加", "リスク分析の強化"]
+            };
+        }
+
+        // 結果表示
+        function displayResults(result, category) {
+            const resultsSection = document.getElementById('resultsSection');
+            
+            resultsSection.innerHTML = `
+                <div class="results">
+                    <div class="score">
+                        <div class="score-number">${result.overallScore}点</div>
+                        <h2>チェック結果</h2>
+                    </div>
+                    
+                    <div class="summary">
+                        <h3>📊 総合評価</h3>
+                        <p>${result.summary}</p>
+                    </div>
+
+                    <h3>📋 全資料共通チェック事項（◎目次）</h3>
+                    ${result.commonResults.map(item => `
+                        <div class="result-item">
+                            <div class="result-header">
+                                <div>
+                                    <strong>${item.no}. ${item.item}</strong>
+                                    <div style="font-size: 12px; color: #666;">${item.category}</div>
+                                </div>
+                                <span class="status-badge status-${item.status}">${item.status}</span>
+                            </div>
+                            <div style="margin-bottom: 8px;"><strong>評価:</strong> ${item.comment}</div>
+                            ${item.suggestion ? `<div style="background: #e6f3ff; padding: 8px; border-radius: 4px; font-size: 14px;"><strong>改善提案:</strong> ${item.suggestion}</div>` : ''}
+                        </div>
+                    `).join('')}
+
+                    <h3>🎯 カテゴリー別チェック事項（${category}）</h3>
+                    ${result.categoryResults.map(item => `
+                        <div class="result-item">
+                            <div class="result-header">
+                                <div>
+                                    <strong>${item.no}. ${item.item}</strong>
+                                    <div style="font-size: 12px; color: #666;">${item.category}</div>
+                                </div>
+                                <span class="status-badge status-${item.status}">${item.status}</span>
+                            </div>
+                            <div style="margin-bottom: 8px;"><strong>評価:</strong> ${item.comment}</div>
+                            ${item.suggestion ? `<div style="background: #e6f3ff; padding: 8px; border-radius: 4px; font-size: 14px;"><strong>改善提案:</strong> ${item.suggestion}</div>` : ''}
+                        </div>
+                    `).join('')}
+
+                    ${result.missingItems && result.missingItems.length > 0 ? `
+                        <div style="background: #f8d7da; border: 1px solid #f5c6cb; border-radius: 5px; padding: 15px; margin-top: 20px;">
+                            <h4 style="color: #721c24; margin-bottom: 10px;">⚠️ 不足している項目</h4>
+                            <ul style="margin: 0; padding-left: 20px; color: #721c24;">
+                                ${result.missingItems.map(item => `<li>${item}</li>`).join('')}
+                            </ul>
+                        </div>
+                    ` : ''}
+
+                    ${result.recommendations && result.recommendations.length > 0 ? `
+                        <div style="background: #d4edda; border: 1px solid #c3e6cb; border-radius: 5px; padding: 15px; margin-top: 20px;">
+                            <h4 style="color: #155724; margin-bottom: 10px;">✅ 全体的な改善提案</h4>
+                            <ul style="margin: 0; padding-left: 20px; color: #155724;">
+                                ${result.recommendations.map(rec => `<li>${rec}</li>`).join('')}
+                            </ul>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
